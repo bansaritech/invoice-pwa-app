@@ -32,8 +32,8 @@ export function render(root) {
         <label class="field" style="margin:0"><span class="lab">Currency</span><select class="input" id="s-cur"><option>INR</option><option>USD</option><option>EUR</option><option>GBP</option><option>AED</option></select></label>
       </section>
       <section class="setup-step" data-step="2" style="display:none">
-        <div class="eyebrow">Step 3 of 3</div><h1 style="font-size:clamp(24px,6vw,30px);letter-spacing:-.03em;margin:6px 0 4px;font-weight:800">Connect your data</h1>
-        <p style="color:var(--ink-2);font-size:14px;margin-bottom:22px">Your invoices live in a private GitHub repo you control. The token is encrypted on this device.</p>
+        <div class="eyebrow">Step 3 of 3</div><h1 style="font-size:clamp(24px,6vw,30px);letter-spacing:-.03em;margin:6px 0 4px;font-weight:800">Connect your data <span style="color:var(--ink-3);font-weight:600;font-size:15px">(optional)</span></h1>
+        <p style="color:var(--ink-2);font-size:14px;margin-bottom:22px">Sync to a private GitHub repo you control so your data is backed up and available on every device. The token is encrypted on this device. Prefer to keep everything on this device? <b>Skip this</b> — you can connect anytime from Settings.</p>
         <label class="field"><span class="lab">Repository</span><input class="input num" id="s-repo" placeholder="owner/repository" /></label>
         <div class="grid-2"><label class="field"><span class="lab">Branch</span><input class="input num" id="s-branch" value="main" /></label><label class="field"><span class="lab">Access token</span><input class="input" id="s-token" type="password" placeholder="ghp_…" /></label></div>
         <p id="s-err" style="color:var(--over);font-size:13px;margin:4px 0 0;display:none"></p>
@@ -43,15 +43,19 @@ export function render(root) {
         </div>
       </section>
     </main>
-    <div style="display:flex;gap:10px;padding:16px 22px calc(16px + env(safe-area-inset-bottom));border-top:1px solid var(--line)">
-      <button class="btn btn-ghost" id="back" style="display:none;flex:1;justify-content:center;height:48px">Back</button>
-      <button class="btn btn-primary" id="next" style="flex:1;justify-content:center;height:48px">Continue</button>
+    <div style="padding:0 22px calc(16px + env(safe-area-inset-bottom));border-top:1px solid var(--line)">
+      <button class="btn btn-ghost" id="skip" style="display:none;width:100%;justify-content:center;height:44px;margin-top:12px;color:var(--ink-2)">Skip — use this device only</button>
+      <div style="display:flex;gap:10px;padding-top:12px">
+        <button class="btn btn-ghost" id="back" style="display:none;flex:1;justify-content:center;height:48px">Back</button>
+        <button class="btn btn-primary" id="next" style="flex:1;justify-content:center;height:48px">Continue</button>
+      </div>
     </div>
   </div>`;
 
   paintBars(root);
   root.querySelector('#back').addEventListener('click', () => { if (step > 0) { step--; show(root); } });
   root.querySelector('#next').addEventListener('click', () => onNext(root));
+  root.querySelector('#skip').addEventListener('click', () => finish(root, false));
   show(root);
 }
 
@@ -61,23 +65,15 @@ function paintBars(root) {
 }
 function show(root) {
   root.querySelectorAll('.setup-step').forEach((s) => s.style.display = +s.dataset.step === step ? '' : 'none');
+  const last = step === STEPS - 1;
   root.querySelector('#back').style.display = step === 0 ? 'none' : '';
-  root.querySelector('#next').textContent = step === STEPS - 1 ? 'Finish setup' : 'Continue';
+  root.querySelector('#skip').style.display = last ? '' : 'none';
+  root.querySelector('#next').textContent = last ? 'Connect & finish' : 'Continue';
   paintBars(root);
 }
 
-async function onNext(root) {
-  if (step < STEPS - 1) { step++; show(root); return; }
-  const repo = root.querySelector('#s-repo').value.trim();
-  const branch = root.querySelector('#s-branch').value.trim();
-  const token = root.querySelector('#s-token').value.trim();
-  const err = root.querySelector('#s-err');
-  if (!/^[^/]+\/[^/]+$/.test(repo) || !branch || !token) {
-    err.textContent = 'Enter a repository (owner/name), branch, and access token to continue.';
-    err.style.display = '';
-    return;
-  }
-  // Save business + invoicing defaults.
+// Persist the business + invoicing defaults entered in steps 1–2.
+function saveDefaults(root) {
   const s = JSON.parse(JSON.stringify(store.settings()));
   s.business.name = root.querySelector('#s-name').value.trim() || s.business.name;
   s.business.gstin = root.querySelector('#s-gstin').value.trim();
@@ -86,10 +82,36 @@ async function onNext(root) {
   s.invoicing.defaultTax = { type: 'pct', value: +root.querySelector('#s-taxrate').value || 0 };
   s.invoicing.taxMode = root.querySelector('#s-taxmode').value;
   s.invoicing.defaultCurrency = root.querySelector('#s-cur').value;
-  const btn = root.querySelector('#next');
-  btn.disabled = true; btn.textContent = 'Connecting…';
   store.saveSettings(s);
-  await store.connect({ repo, branch, token }); // marks connected + emits
-  try { await sync.initialSync(); } catch (e) { console.error(e); }
+}
+
+async function onNext(root) {
+  if (step < STEPS - 1) { step++; show(root); return; }
+  await finish(root, true);
+}
+
+// connectRepo=true → validate and connect a GitHub repo. false → device-only (skip).
+async function finish(root, connectRepo) {
+  const err = root.querySelector('#s-err');
+  err.style.display = 'none';
+  if (connectRepo) {
+    const repo = root.querySelector('#s-repo').value.trim();
+    const branch = root.querySelector('#s-branch').value.trim();
+    const token = root.querySelector('#s-token').value.trim();
+    if (!repo && !token) { await finish(root, false); return; } // left blank → device-only
+    if (!/^[^/]+\/[^/]+$/.test(repo) || !branch || !token) {
+      err.textContent = 'Enter a repository (owner/name), branch, and access token — or skip to use this device only.';
+      err.style.display = '';
+      return;
+    }
+    saveDefaults(root);
+    const btn = root.querySelector('#next');
+    btn.disabled = true; btn.textContent = 'Connecting…';
+    await store.connect({ repo, branch, token }); // marks connected + onboarded
+    try { await sync.initialSync(); } catch (e) { console.error(e); }
+  } else {
+    saveDefaults(root);
+    await store.completeOnboarding(); // device-only
+  }
   location.hash = '#/';
 }

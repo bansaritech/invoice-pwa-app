@@ -41,8 +41,8 @@ function route() {
   // Gate: no data source connected → force onboarding before any inside page.
   document.body.classList.toggle('onboarding', !!match.onboarding);
   document.body.classList.toggle('editing', !!match.editing); // mobile sticky save bar
-  if (!store.connected() && !match.onboarding) { location.hash = '#/welcome'; return; }
-  if (store.connected() && match.onboarding) { location.hash = '#/'; return; }
+  if (!store.onboarded() && !match.onboarding) { location.hash = '#/welcome'; return; }
+  if (store.onboarded() && match.onboarding) { location.hash = '#/'; return; }
 
   match.view(viewEl(), hash);
   document.querySelectorAll('[data-nav]').forEach((a) => a.classList.toggle('active', a.dataset.nav === match.nav));

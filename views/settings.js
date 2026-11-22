@@ -40,7 +40,7 @@ export function render(root) {
           <div style="flex:1;min-width:0"><div style="font-weight:700;font-size:14.5px;display:flex;align-items:center;gap:8px">Data source <span class="chip" id="src-chip" style="height:20px"></span></div><div class="period-note" id="src-meta" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">…</div></div>
           <button class="btn btn-ghost" id="btn-manage" style="height:36px;padding:0 12px">Manage</button>
         </div>
-        <div style="display:flex;gap:10px;margin-top:14px">
+        <div style="display:flex;gap:10px;margin-top:14px" id="src-actions">
           <button class="btn btn-ghost" id="btn-sync" style="flex:1;justify-content:center"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-2.6-6.4M21 3v5h-5"/></svg> Sync</button>
           <button class="btn btn-primary" id="btn-upload" style="flex:1;justify-content:center"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21V9m0 0l-4 4m4-4l4 4M5 3h14"/></svg> Upload</button>
         </div>
@@ -101,9 +101,14 @@ export function render(root) {
     await store.connect({ repo, branch, token }); // token blank keeps the existing one
     window.closeDrawer();
     loadConnection();
+    renderSourceStatus();
     sync.pull();
   });
-  g('signout').addEventListener('click', (e) => { e.preventDefault(); store.disconnect().then(() => { location.hash = '#/welcome'; }); });
+  g('ds-disconnect').addEventListener('click', () => {
+    if (!confirm('Disconnect cloud sync and keep working on this device only? Your local data is kept, and data already in your repo is untouched.')) return;
+    store.disconnect().then(() => { window.closeDrawer(); loadConnection(); renderSourceStatus(); });
+  });
+  g('signout').addEventListener('click', (e) => { e.preventDefault(); store.signOut().then(() => { location.hash = '#/welcome'; }); });
   g('cleardata').addEventListener('click', () => {
     if (!confirm('Clear all invoices, items and clients? Your company profile and settings are kept. This cannot be undone.')) return;
     store.clearData().then(() => { location.hash = '#/'; });
@@ -174,6 +179,14 @@ export function render(root) {
 
 function renderSourceStatus() {
   const chip = g('src-chip'); if (!chip) return;
+  const connected = store.connected();
+  const actions = g('src-actions');
+  if (actions) actions.style.display = connected ? '' : 'none';
+  if (!connected) {
+    chip.className = 'chip';
+    chip.textContent = 'On this device';
+    return;
+  }
   const st = sync.getStatus(), n = sync.pending();
   const dirty = n > 0;
   chip.className = 'chip ' + (st === 'error' ? 'over' : st === 'uploading' || st === 'syncing' ? 'draft' : dirty ? 'due' : 'paid');
@@ -182,8 +195,9 @@ function renderSourceStatus() {
 async function loadConnection() {
   const c = await secure.getConnection();
   const meta = g('src-meta');
-  if (meta) meta.textContent = c.repo ? `${c.repo} · ${c.branch || 'main'}` : 'Not connected';
+  if (meta) meta.textContent = c.repo ? `${c.repo} · ${c.branch || 'main'}` : 'Stored only on this device · no cloud sync';
   if (g('ds-repo')) { g('ds-repo').value = c.repo || ''; g('ds-branch').value = c.branch || 'main'; }
+  const disc = g('ds-disconnect'); if (disc) disc.style.display = store.connected() ? '' : 'none';
 }
 
 function nbPreview() {
@@ -209,6 +223,7 @@ function drawers(s) {
       <label class="field"><span class="lab">Branch</span><input class="input num" id="ds-branch" value="main" /></label>
       <label class="field"><span class="lab">Access token</span><input class="input" id="ds-token" type="password" placeholder="Enter a new token to replace" /><span class="s" style="display:block;margin-top:6px;color:var(--ink-3);font-size:12px">A token is saved and encrypted. Enter a new one only to replace it.</span></label>
       <p id="ds-err" style="color:var(--over);font-size:13px;margin:4px 0 0;display:none"></p>
+      <button class="btn btn-ghost" id="ds-disconnect" style="width:100%;justify-content:center;margin-top:16px;display:none;color:var(--over);border-color:color-mix(in srgb,var(--over) 30%,transparent)">Disconnect — use this device only</button>
     </div>
     <div class="drawer-foot"><button class="btn btn-ghost" onclick="closeDrawer()">Cancel</button><button class="btn btn-primary" id="ds-save" style="flex:1;justify-content:center">Validate &amp; save</button></div>
   </aside>
