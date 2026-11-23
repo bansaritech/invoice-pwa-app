@@ -2,6 +2,12 @@ const CACHE = 'ledger-v19';
 const CORE = ['./', './index.html', './app.js', './manifest.webmanifest',
   './assets/ledger.css', './assets/theme.js', './assets/drawer.js'];
 
+// Let the page ask which cache (version) this active worker is serving, so Settings can
+// show the live SW version and confirm a reload actually picked up new code.
+self.addEventListener('message', (e) => {
+  if (e.data && e.data.type === 'version' && e.source) e.source.postMessage({ type: 'version', cache: CACHE });
+});
+
 self.addEventListener('install', (e) => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then((c) => c.addAll(CORE))); });
 self.addEventListener('activate', (e) => e.waitUntil((async () => {
   const keys = await caches.keys();

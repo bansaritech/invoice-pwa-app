@@ -3,6 +3,7 @@ import * as sync from '../lib/sync.js';
 import * as secure from '../lib/secure.js';
 import { esc, formatNumber } from '../lib/format.js';
 import { DEFAULT_TEMPLATE, printInvoice } from '../lib/invoice-template.js';
+import { APP_VERSION } from '../lib/version.js';
 
 const g = (id) => document.getElementById(id);
 function save(mut) { const s = JSON.parse(JSON.stringify(store.settings())); mut(s); store.saveSettings(s); }
@@ -80,7 +81,7 @@ export function render(root) {
       <p class="period-note" style="text-align:center;margin:6px 0 0">Empties all invoices, items &amp; clients. Company profile &amp; settings are kept.</p>
       <button class="btn btn-ghost" id="resetapp" style="width:100%;justify-content:center;margin-top:14px;color:var(--over);border-color:color-mix(in srgb,var(--over) 30%,transparent)">Reset app</button>
       <p class="period-note" style="text-align:center;margin:6px 0 0">Clears local data &amp; disconnects this device. Your repo data is untouched.</p>
-      <p style="text-align:center;color:var(--ink-3);font-family:var(--mono);font-size:11px;margin:16px 0 0">Ledger · v1.0.0</p>
+      <p style="text-align:center;color:var(--ink-3);font-family:var(--mono);font-size:11px;margin:16px 0 0">Ledger · ${esc(APP_VERSION)} <span id="sw-ver"></span></p>
     </div>
     ${drawers(s)}`;
 
@@ -88,6 +89,7 @@ export function render(root) {
   renderSourceStatus();
   sync.onStatus(renderSourceStatus);
   loadConnection();
+  showServiceWorkerVersion();
 
   root.querySelectorAll('[data-open]').forEach((el) => el.addEventListener('click', () => window.openDrawer('drawer-' + el.dataset.open)));
   g('btn-sync').addEventListener('click', () => sync.pull());
@@ -175,6 +177,24 @@ export function render(root) {
     s2.branding.invoiceTemplate = g('tpl-input').value;
     printInvoice(inv, s2);
   });
+}
+
+// Ask the active service worker which cache it's serving and compare to the bundle's
+// APP_VERSION — a quick way to confirm a reload actually picked up the new deploy.
+function showServiceWorkerVersion() {
+  const el = g('sw-ver'); if (!el) return;
+  const sw = navigator.serviceWorker;
+  if (!sw || !sw.controller) { el.textContent = '· no SW'; return; }
+  const onMsg = (e) => {
+    if (!e.data || e.data.type !== 'version') return;
+    sw.removeEventListener('message', onMsg);
+    const live = (e.data.cache || '').replace(/^ledger-/, '');
+    const fresh = live === APP_VERSION;
+    el.textContent = '· SW ' + live + (fresh ? ' ✓' : ' (reload)');
+    el.style.color = fresh ? 'var(--paid)' : 'var(--over)';
+  };
+  sw.addEventListener('message', onMsg);
+  sw.controller.postMessage({ type: 'version' });
 }
 
 function renderSourceStatus() {
