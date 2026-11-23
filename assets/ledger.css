@@ -157,8 +157,10 @@ button { font-family: inherit; cursor: pointer; }
 /* Sidebar (desktop) */
 .sidebar { display: none; }
 
-/* Main */
-.main { padding: 18px 18px calc(var(--nav-h) + 28px); max-width: 1200px; margin: 0 auto; }
+/* Main — consistent, comfortable content width across pages (mobile = full width).
+   The invoice editor opts wider for its two-column layout. */
+.main { padding: 18px 18px calc(var(--nav-h) + 28px); max-width: 960px; margin: 0 auto; }
+body.editing .main { max-width: 1200px; }
 
 /* Bottom nav (mobile) */
 .botnav {
