@@ -158,8 +158,10 @@ button { font-family: inherit; cursor: pointer; }
 .sidebar { display: none; }
 
 /* Main — consistent, comfortable content width across pages (mobile = full width).
+   width:100% is required because auto inline margins on a grid item otherwise shrink it
+   to its content (max-content), making data-light pages narrower than data-heavy ones.
    The invoice editor opts wider for its two-column layout. */
-.main { padding: 18px 18px calc(var(--nav-h) + 28px); max-width: 960px; margin: 0 auto; }
+.main { width: 100%; padding: 18px 18px calc(var(--nav-h) + 28px); max-width: 960px; margin: 0 auto; }
 body.editing .main { max-width: 1200px; }
 
 /* Bottom nav (mobile) */

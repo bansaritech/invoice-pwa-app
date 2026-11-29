@@ -1,4 +1,4 @@
-const CACHE = 'ledger-v19';
+const CACHE = 'ledger-v20';
 const CORE = ['./', './index.html', './app.js', './manifest.webmanifest',
   './assets/ledger.css', './assets/theme.js', './assets/drawer.js'];
 
